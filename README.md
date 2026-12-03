@@ -28,7 +28,6 @@ Code review comments:
    >   if r.code ~= 0 then
    Comment: name this better
 
-Please address each comment. Reply with what you changed per item.
 ```
 
 With only questions or only comments, the message has just that section.
