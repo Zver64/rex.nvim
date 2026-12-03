@@ -35,7 +35,6 @@ With only questions or only comments, the message has just that section.
 ## Requirements
 
 - Neovim 0.11+
-- [snacks.nvim](https://github.com/folke/snacks.nvim) for `:Rex list`
 - Neovim running inside Rex (`REX_SESSION` set), with `rex` in `PATH`
 - An agent that understands bracketed paste (Claude Code, Codex and the like),
   so a multi-line message is pasted as a whole instead of being submitted at the
@@ -59,7 +58,9 @@ No `setup()` call is needed.
 :Rex send      " paste all pending comments into the agent's prompt
 :Rex submit    " paste them and press Enter
 :Rex yank      " copy that message to a register instead (v:register, as with y)
-:Rex list      " pick from the pending comments (snacks.nvim picker)
+:Rex list      " put the pending comments into the quickfix list
+:Rex edit      " edit the comment on the cursor line
+:Rex delete    " delete the comment on the cursor line
 :Rex clear     " drop the pending comments
 :Rex ref       " paste a bare path:12-20 reference for the line or range
 ```
@@ -70,8 +71,9 @@ With one agent in the session it sends directly; with several it always asks
 which agent to use, regardless of their tabs. With no candidates it warns and
 leaves comments pending; other panes are never fallback targets.
 
-In the list, `<CR>` jumps to a comment, `<c-e>` edits it, and `dd` (or `<c-x>`
-in the input) deletes it.
+`:Rex edit` and `:Rex delete` ask which comment to use when several cover the
+cursor line. The quickfix list is a snapshot: run `:Rex list` again after
+editing comments.
 
 The decorations use the highlight groups `RexCommentSign`, `RexCommentLine` and
 `RexCommentText`, and `RexQuestionSign`, `RexQuestionLine` and `RexQuestionText`
@@ -91,6 +93,8 @@ vim.keymap.set("n", "<leader>as", "<cmd>Rex send<cr>", { desc = "Rex: paste comm
 vim.keymap.set("n", "<leader>aS", "<cmd>Rex submit<cr>", { desc = "Rex: send comments to agent" })
 vim.keymap.set("n", "<leader>ay", "<cmd>Rex yank<cr>", { desc = "Rex: copy comments message" })
 vim.keymap.set("n", "<leader>al", "<cmd>Rex list<cr>", { desc = "Rex: list comments" })
+vim.keymap.set("n", "<leader>ae", "<cmd>Rex edit<cr>", { desc = "Rex: edit comment" })
+vim.keymap.set("n", "<leader>ad", "<cmd>Rex delete<cr>", { desc = "Rex: delete comment" })
 vim.keymap.set("n", "<leader>ax", "<cmd>Rex clear<cr>", { desc = "Rex: clear comments" })
 vim.keymap.set("n", "<leader>ar", "<cmd>Rex ref<cr>", { desc = "Rex: reference to agent" })
 vim.keymap.set("x", "<leader>ar", ":Rex ref<cr>", { desc = "Rex: reference to agent" })
@@ -103,5 +107,3 @@ nvim --clean -l tests/run.lua
 ```
 
 The end-to-end tests start a throwaway Rex session and are skipped without `rex`.
-The list tests use snacks.nvim from `SNACKS_PATH`, or from where `vim.pack`
-installs it, and are skipped without it.

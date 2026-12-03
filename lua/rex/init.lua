@@ -179,9 +179,19 @@ function M.clear()
   vim.notify("rex: comments cleared")
 end
 
---- Picker over the pending comments (snacks.nvim).
+--- The pending comments in the quickfix list.
 function M.list()
   require("rex.list").open()
+end
+
+--- Edits the comment under the cursor.
+function M.edit()
+  require("rex.list").edit()
+end
+
+--- Deletes the comment under the cursor.
+function M.delete()
+  require("rex.list").delete()
 end
 
 --- Pastes a bare "path:12-20 " reference, to carry on typing after it.

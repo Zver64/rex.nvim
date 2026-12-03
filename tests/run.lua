@@ -4,11 +4,6 @@
 local root = vim.fn.getcwd()
 vim.opt.runtimepath:prepend(root)
 vim.cmd.runtime("plugin/*.lua")
--- snacks.nvim for the comment list: SNACKS_PATH, or where vim.pack installs it.
-local snacks = vim.env.SNACKS_PATH or (vim.fn.stdpath("data") .. "/site/pack/core/opt/snacks.nvim")
-if vim.fn.isdirectory(snacks) == 1 then
-  vim.opt.runtimepath:append(snacks)
-end
 package.path = root .. "/tests/?.lua;" .. package.path
 
 local failed, total = 0, 0

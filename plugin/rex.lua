@@ -17,6 +17,12 @@ local subcommands = {
   list = function()
     require("rex").list()
   end,
+  edit = function()
+    require("rex").edit()
+  end,
+  delete = function()
+    require("rex").delete()
+  end,
   clear = function()
     require("rex").clear()
   end,
