@@ -54,6 +54,34 @@ return {
     vim.cmd("cclose")
   end,
 
+  ["the quickfix list follows added, edited and deleted comments"] = function()
+    local buf = setup()
+    vim.cmd("Rex list")
+    vim.cmd("wincmd p")
+    local function texts()
+      return vim.tbl_map(function(i)
+        return i.text
+      end, vim.fn.getqflist())
+    end
+    vim.api.nvim_win_set_cursor(0, { 2, 0 })
+    answer("changed")
+    vim.cmd("Rex edit")
+    vim.cmd("Rex delete")
+    answer("new")
+    vim.cmd("6Rex comment")
+    eq({ "? second", "third", "new" }, texts())
+    -- Another list on top: ours is updated in place, not made current.
+    vim.fn.setqflist({}, " ", { title = "other", items = {} })
+    comments.add(buf, 1, 1, "first line")
+    eq({}, texts())
+    vim.cmd("Rex list")
+    eq({ "first line", "? second", "third", "new" }, texts())
+    local count = vim.fn.getqflist({ nr = "$" }).nr
+    vim.cmd("Rex list")
+    eq(count, vim.fn.getqflist({ nr = "$" }).nr)
+    vim.cmd("cclose")
+  end,
+
   ["edit changes the comment on the cursor line"] = function()
     setup()
     vim.api.nvim_win_set_cursor(0, { 2, 0 })

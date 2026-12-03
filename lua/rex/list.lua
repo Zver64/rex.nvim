@@ -4,27 +4,52 @@ local comments = require("rex.comments")
 
 local M = {}
 
---- Fills the quickfix list with the pending comments, where they are now, and
---- opens it.
+local TITLE = "Rex comments"
+
+-- The quickfix list :Rex list made, found by its title as vim.diagnostic does.
+local function qf_id()
+  for nr = 1, vim.fn.getqflist({ nr = "$" }).nr do
+    local qf = vim.fn.getqflist({ nr = nr, id = 0, title = 0 })
+    if qf.title == TITLE then
+      return qf.id
+    end
+  end
+end
+
+local function items()
+  return vim.tbl_map(function(c)
+    return {
+      bufnr = c.bufnr,
+      lnum = c.start_line,
+      end_lnum = c.end_line,
+      text = comments.style[c.kind].mark .. c.text,
+    }
+  end, comments.list())
+end
+
+--- Fills the quickfix list with the pending comments and opens it. The list is
+--- reused if it exists, and kept current as comments change.
 function M.open()
-  local list = comments.list()
-  if #list == 0 then
+  if #comments.list() == 0 then
     vim.notify("rex: no comments")
     return
   end
-  vim.fn.setqflist({}, " ", {
-    title = "Rex comments",
-    items = vim.tbl_map(function(c)
-      return {
-        bufnr = c.bufnr,
-        lnum = c.start_line,
-        end_lnum = c.end_line,
-        text = comments.style[c.kind].mark .. c.text,
-      }
-    end, list),
-  })
-  vim.cmd("copen")
+  local id = qf_id()
+  vim.fn.setqflist({}, id and "u" or " ", { title = TITLE, items = items(), id = id })
+  local nr = vim.fn.getqflist({ id = id or 0, nr = 0 }).nr
+  vim.cmd(("silent %dchistory"):format(nr))
+  vim.cmd("botright copen")
 end
+
+vim.api.nvim_create_autocmd("User", {
+  pattern = "RexCommentsChanged",
+  callback = function()
+    local id = qf_id()
+    if id then
+      vim.fn.setqflist({}, "u", { id = id, items = items() })
+    end
+  end,
+})
 
 -- The comment on the cursor line; asks which one when several cover it.
 local function at_cursor(on_choice)

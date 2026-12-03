@@ -72,8 +72,8 @@ which agent to use, regardless of their tabs. With no candidates it warns and
 leaves comments pending; other panes are never fallback targets.
 
 `:Rex edit` and `:Rex delete` ask which comment to use when several cover the
-cursor line. The quickfix list is a snapshot: run `:Rex list` again after
-editing comments.
+cursor line. The quickfix list follows the comments as they are added, edited
+and deleted.
 
 The decorations use the highlight groups `RexCommentSign`, `RexCommentLine` and
 `RexCommentText`, and `RexQuestionSign`, `RexQuestionLine` and `RexQuestionText`

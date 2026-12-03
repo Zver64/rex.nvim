@@ -23,6 +23,11 @@ local store = {} -- id -> { bufnr, mark, text, kind }
 local next_id = 1
 local watched = {} -- bufnr -> true once its edits redraw the decorations
 
+-- Lets the quickfix list follow the comments.
+local function changed()
+  vim.api.nvim_exec_autocmds("User", { pattern = "RexCommentsChanged", modeline = false })
+end
+
 local function resolve(id)
   local e = store[id]
   if not e or not vim.api.nvim_buf_is_valid(e.bufnr) then
@@ -125,6 +130,7 @@ function M.add(bufnr, line1, line2, text, kind)
   store[id] = { bufnr = bufnr, mark = mark, text = text, kind = kind or "comment" }
   watch(bufnr)
   M.redraw(bufnr)
+  changed()
   return id
 end
 
@@ -133,6 +139,7 @@ function M.edit(id, text)
   if e then
     e.text = text
     M.redraw(e.bufnr)
+    changed()
   end
 end
 
@@ -146,6 +153,7 @@ function M.delete(id)
     vim.api.nvim_buf_del_extmark(e.bufnr, M.ns, e.mark)
     M.redraw(e.bufnr)
   end
+  changed()
 end
 
 function M.clear()
