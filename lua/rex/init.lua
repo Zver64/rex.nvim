@@ -67,27 +67,61 @@ function M.paste(text, submit, on_sent)
   end)
 end
 
-local function add(kind, line1, line2)
+-- The columns of a characterwise selection of part of lines line1..line2, as
+-- { start_col, end_col } (0-indexed bytes, the end exclusive), when the command
+-- was given the range of that selection ('<,'>, range 2); nil otherwise.
+local function selection(line1, line2, range)
+  if range ~= 2 or vim.fn.visualmode() ~= "v" then
+    return nil
+  end
+  local s = vim.api.nvim_buf_get_mark(0, "<")
+  local e = vim.api.nvim_buf_get_mark(0, ">")
+  if s[1] ~= line1 or e[1] ~= line2 then
+    return nil
+  end
+  local last = vim.api.nvim_buf_get_lines(0, line2 - 1, line2, false)[1]
+  -- After v$ the end column is past the line; otherwise it is the start of the
+  -- last selected character, which may be several bytes long.
+  local end_col = e[2] >= #last and #last or e[2] + 1 + vim.str_utf_end(last, e[2] + 1)
+  if s[2] == 0 and end_col == #last then
+    return nil -- whole lines
+  end
+  return { s[2], end_col }
+end
+
+--- line1, line2, range: the range the command got.
+local function add(kind, line1, line2, range)
   local bufnr = vim.api.nvim_get_current_buf()
-  local where = comments.location({ file = vim.api.nvim_buf_get_name(bufnr), start_line = line1, end_line = line2 })
+  local cols = selection(line1, line2, range)
+  -- Without a range, the comment also points at the cursor column.
+  local col = range == 0 and vim.api.nvim_win_get_cursor(0)[2] or nil
+  local where = comments.location({
+    file = vim.api.nvim_buf_get_name(bufnr),
+    start_line = line1,
+    end_line = line2,
+    start_col = cols and cols[1],
+    end_col = cols and cols[2],
+    col = col,
+  })
   vim.ui.input({ prompt = where .. " " .. kind .. ": " }, function(text)
     if text and text ~= "" then
-      comments.add(bufnr, line1, line2, text, kind)
+      comments.add(bufnr, line1, line2, text, kind, cols, col)
       vim.notify(string.format("rex: %d pending comment(s)", #comments.list()))
     end
   end)
 end
 
 --- Asks for a review comment on lines line1..line2 of the current buffer: the
---- agent is expected to act on it.
-function M.comment(line1, line2)
-  add("comment", line1, line2)
+--- agent is expected to act on it. With range 2 (the command's <range>) and a
+--- characterwise selection of part of those lines, on the selected text.
+function M.comment(line1, line2, range)
+  add("comment", line1, line2, range)
 end
 
 --- Asks for a question on lines line1..line2 of the current buffer: the agent
---- is expected to answer it and change nothing.
-function M.question(line1, line2)
-  add("question", line1, line2)
+--- is expected to answer it and change nothing. range as for comment().
+function M.question(line1, line2, range)
+  add("question", line1, line2, range)
 end
 
 -- Questions always come first.
@@ -135,10 +169,16 @@ function M.format(items)
   return table.concat(out, "\n")
 end
 
---- Comments as format() items, with their lines where they are now.
+--- Comments as format() items, with their lines where they are now, or just
+--- the commented text of a comment on part of the lines.
 function M.items(list)
   return vim.tbl_map(function(c)
-    return { loc = comments.location(c), lines = comments.snippet(c), text = c.text, kind = c.kind }
+    return {
+      loc = comments.location(c),
+      lines = comments.selected(c) or comments.snippet(c),
+      text = c.text,
+      kind = c.kind,
+    }
   end, list)
 end
 

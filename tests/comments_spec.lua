@@ -50,6 +50,96 @@ return {
     eq("rename", list[1].text)
   end,
 
+  ["comment on part of a line keeps only the selected text"] = function()
+    buffer({ "a", "foo(bar)", "c" })
+    answer("rename")
+    vim.cmd("normal! 2G5|vll\27")
+    vim.cmd("'<,'>Rex comment")
+    local c = comments.list()[1]
+    assert(comments.location(c):match("^tests/tmp_%d+%.lua:2:5%-7$"), comments.location(c))
+    eq({ "foo(bar)" }, comments.snippet(c))
+    eq({ "bar" }, comments.selected(c))
+  end,
+
+  ["a selection across lines keeps its columns"] = function()
+    buffer({ "one two", "three four" })
+    answer("x")
+    vim.cmd("normal! 1G5|vj4|\27")
+    vim.cmd("'<,'>Rex comment")
+    local c = comments.list()[1]
+    assert(comments.location(c):match("^tests/tmp_%d+%.lua:1:5%-2:4$"), comments.location(c))
+    eq({ "two", "thre" }, comments.selected(c))
+  end,
+
+  ["a part of a line follows text typed before it"] = function()
+    buffer({ "foo(bar)" })
+    answer("x")
+    vim.cmd("normal! 5|vll\27")
+    vim.cmd("'<,'>Rex comment")
+    vim.api.nvim_buf_set_text(0, 0, 0, 0, 0, { "local " })
+    eq({ "bar" }, comments.selected(comments.list()[1]))
+  end,
+
+  ["linewise or whole-line selections stay line comments"] = function()
+    buffer({ "a", "bc", "d" })
+    answer("x")
+    vim.cmd("normal! 2GV\27")
+    vim.cmd("'<,'>Rex comment")
+    vim.cmd("normal! 2G0v$\27")
+    vim.cmd("'<,'>Rex comment")
+    for _, c in ipairs(comments.list()) do
+      assert(comments.location(c):match("^tests/tmp_%d+%.lua:2$"), comments.location(c))
+      eq(nil, comments.selected(c))
+    end
+  end,
+
+  ["a range typed by hand ignores an old selection"] = function()
+    buffer({ "foo(bar)", "b" })
+    answer("x")
+    vim.cmd("normal! 5|vll\27")
+    vim.cmd("1Rex comment")
+    eq(nil, comments.selected(comments.list()[1]))
+  end,
+
+  ["a selected part is highlighted, not the whole line"] = function()
+    buffer({ "foo(bar)" })
+    answer("x")
+    vim.cmd("normal! 5|vll\27")
+    vim.cmd("'<,'>Rex comment")
+    local ns = vim.api.nvim_get_namespaces()["rex-comments-decor"]
+    local hl
+    for _, m in ipairs(vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, { details = true })) do
+      assert(not m[4].line_hl_group, "whole line highlighted")
+      if m[4].hl_group then
+        hl = { m[2], m[3], m[4].end_row, m[4].end_col }
+      end
+    end
+    eq({ 0, 4, 0, 7 }, hl)
+  end,
+
+  ["the message quotes only the selected text"] = function()
+    buffer({ "foo(bar)" })
+    answer("fix")
+    vim.cmd("normal! 5|vll\27")
+    vim.cmd("'<,'>Rex comment")
+    rex.yank("a")
+    local msg = vim.fn.getreg("a")
+    assert(msg:find("1. tests/tmp_%d+%.lua:1:5%-7\n   > bar\n   Comment: fix\n"), msg)
+  end,
+
+  ["comment without a range keeps the cursor column and follows edits"] = function()
+    buffer({ "a", "foo(bar)" })
+    vim.api.nvim_win_set_cursor(0, { 2, 4 })
+    answer("x")
+    vim.cmd("Rex comment")
+    local c = comments.list()[1]
+    assert(comments.location(c):match("^tests/tmp_%d+%.lua:2:5$"), comments.location(c))
+    eq({ "foo(bar)" }, rex.items({ c })[1].lines)
+    eq({ 2 }, (decorations()))
+    vim.api.nvim_buf_set_text(0, 1, 0, 1, 0, { "local " })
+    assert(comments.location(comments.list()[1]):match(":2:11$"), comments.location(comments.list()[1]))
+  end,
+
   ["comment without a range uses the cursor line"] = function()
     buffer({ "a", "b", "c" })
     vim.api.nvim_win_set_cursor(0, { 3, 0 })

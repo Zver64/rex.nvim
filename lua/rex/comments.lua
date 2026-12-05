@@ -19,7 +19,7 @@ M.style = {
   question = { sign = "RexQuestionSign", line = "RexQuestionLine", text = "RexQuestionText", mark = "? " },
 }
 
-local store = {} -- id -> { bufnr, mark, text, kind }
+local store = {} -- id -> { bufnr, mark, text, kind, partial, at_col }
 local next_id = 1
 local watched = {} -- bufnr -> true once its edits redraw the decorations
 
@@ -38,17 +38,26 @@ local function resolve(id)
     return nil
   end
   local start_line = pos[1] + 1
-  -- end_row is 0-indexed and exclusive, which equals the 1-indexed inclusive end line.
-  local end_line = math.max(start_line, pos[3].end_row or start_line)
-  return {
+  local c = {
     id = id,
     bufnr = e.bufnr,
     file = vim.api.nvim_buf_get_name(e.bufnr),
     start_line = start_line,
-    end_line = end_line,
     text = e.text,
     kind = e.kind,
   }
+  if e.partial then
+    -- Part of the text: 0-indexed byte columns, end_col exclusive.
+    c.end_line = pos[3].end_row + 1
+    c.start_col = pos[2]
+    c.end_col = pos[3].end_col
+  else
+    -- end_row is 0-indexed and exclusive, which equals the 1-indexed inclusive end line.
+    c.end_line = math.max(start_line, pos[3].end_row or start_line)
+    -- The column the cursor was at, 0-indexed bytes; the mark starts there.
+    c.col = e.at_col and pos[2] or nil
+  end
+  return c
 end
 
 --- All comments of a buffer, or of every buffer, ordered by file and line.
@@ -84,7 +93,14 @@ function M.redraw(bufnr)
       vim.api.nvim_buf_set_extmark(bufnr, decor_ns, line - 1, 0, {
         sign_text = "▌",
         sign_hl_group = st.sign,
-        line_hl_group = st.line,
+        line_hl_group = not c.start_col and st.line or nil,
+      })
+    end
+    if c.start_col then
+      vim.api.nvim_buf_set_extmark(bufnr, decor_ns, c.start_line - 1, c.start_col, {
+        end_row = c.end_line - 1,
+        end_col = c.end_col,
+        hl_group = st.line,
       })
     end
     vim.api.nvim_buf_set_extmark(bufnr, decor_ns, c.start_line - 1, 0, {
@@ -114,20 +130,25 @@ local function watch(bufnr)
   })
 end
 
---- Comments on lines line1..line2 of a buffer.
+--- Comments on lines line1..line2 of a buffer, or with cols on the text from
+--- column cols[1] of line1 to column cols[2] of line2: 0-indexed byte columns,
+--- the end exclusive. Without cols, col is the 0-indexed byte column of line1
+--- the comment points at, such as the cursor's; the comment still covers lines.
 ---@param kind "comment"|"question"|nil default "comment"
-function M.add(bufnr, line1, line2, text, kind)
+---@param cols integer[]|nil
+---@param col integer|nil
+function M.add(bufnr, line1, line2, text, kind, cols, col)
   local id = next_id
   next_id = next_id + 1
-  -- Lines inserted right before the block or right after it stay outside: the
-  -- start is pushed down by an insert at its position, the end is not.
-  local mark = vim.api.nvim_buf_set_extmark(bufnr, M.ns, line1 - 1, 0, {
-    end_row = line2,
-    end_col = 0,
+  -- Text inserted right before the block or right after it stays outside: the
+  -- start is pushed on by an insert at its position, the end is not.
+  local mark = vim.api.nvim_buf_set_extmark(bufnr, M.ns, line1 - 1, cols and cols[1] or col or 0, {
+    end_row = cols and line2 - 1 or line2,
+    end_col = cols and cols[2] or 0,
     right_gravity = true,
     end_right_gravity = false,
   })
-  store[id] = { bufnr = bufnr, mark = mark, text = text, kind = kind or "comment" }
+  store[id] = { bufnr = bufnr, mark = mark, text = text, kind = kind or "comment", partial = cols ~= nil, at_col = not cols and col ~= nil }
   watch(bufnr)
   M.redraw(bufnr)
   changed()
@@ -162,9 +183,22 @@ function M.clear()
   end
 end
 
---- "path:12" or "path:12-20", the path relative to Neovim's current directory.
+--- "path:12" or "path:12-20", the path relative to Neovim's current directory;
+--- "path:12:5" for a comment that points at a column.
+--- For part of the text, with 1-indexed columns, the end inclusive:
+--- "path:12:5-7" or "path:12:5-14:3".
 function M.location(c)
   local path = vim.fn.fnamemodify(c.file, ":.")
+  if c.start_col then
+    local first = string.format("%s:%d:%d-", path, c.start_line, c.start_col + 1)
+    if c.start_line == c.end_line then
+      return first .. c.end_col
+    end
+    return first .. string.format("%d:%d", c.end_line, c.end_col)
+  end
+  if c.col then
+    return string.format("%s:%d:%d", path, c.start_line, c.col + 1)
+  end
   if c.start_line == c.end_line then
     return string.format("%s:%d", path, c.start_line)
   end
@@ -173,6 +207,14 @@ end
 
 function M.snippet(c)
   return vim.api.nvim_buf_get_lines(c.bufnr, c.start_line - 1, c.end_line, false)
+end
+
+--- The commented text of a comment on part of the text, nil for whole lines.
+function M.selected(c)
+  if not c.start_col then
+    return nil
+  end
+  return vim.api.nvim_buf_get_text(c.bufnr, c.start_line - 1, c.start_col, c.end_line - 1, c.end_col, {})
 end
 
 return M

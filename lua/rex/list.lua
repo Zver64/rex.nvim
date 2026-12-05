@@ -22,6 +22,8 @@ local function items()
       bufnr = c.bufnr,
       lnum = c.start_line,
       end_lnum = c.end_line,
+      col = (c.start_col or c.col) and (c.start_col or c.col) + 1,
+      end_col = c.end_col and c.end_col + 1,
       text = comments.style[c.kind].mark .. c.text,
     }
   end, comments.list())

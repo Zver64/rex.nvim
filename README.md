@@ -71,6 +71,13 @@ With one agent in the session it sends directly; with several it always asks
 which agent to use, regardless of their tabs. With no candidates it warns and
 leaves comments pending; other panes are never fallback targets.
 
+With a characterwise selection (`v`) of part of a line, `:'<,'>Rex comment`
+and `:'<,'>Rex question` comment on just the selected text: only it is
+highlighted, the location has columns (`path:12:5-7`, byte columns as in Vim),
+and the message quotes just it. A linewise selection, or one of
+whole lines, comments on the lines. Without a range they comment on the cursor
+line, and the location also has the cursor column (`path:12:5`).
+
 `:Rex edit` and `:Rex delete` ask which comment to use when several cover the
 cursor line. The quickfix list follows the comments as they are added, edited
 and deleted.

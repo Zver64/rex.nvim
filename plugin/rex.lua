@@ -1,9 +1,9 @@
 local subcommands = {
   comment = function(o)
-    require("rex").comment(o.line1, o.line2)
+    require("rex").comment(o.line1, o.line2, o.range)
   end,
   question = function(o)
-    require("rex").question(o.line1, o.line2)
+    require("rex").question(o.line1, o.line2, o.range)
   end,
   send = function()
     require("rex").send(false)
