@@ -140,7 +140,7 @@ local sections = {
   },
 }
 
---- The message comments are sent as; each item is { loc, lines, text, kind? },
+--- The message comments are sent as; each item is { loc, text, kind? },
 --- kind "comment" (the default) or "question". Questions and comments go into
 --- sections of their own, questions first, numbered through.
 function M.format(items)
@@ -157,9 +157,6 @@ function M.format(items)
       for _, c in ipairs(of_kind) do
         n = n + 1
         table.insert(out, string.format("%d. %s", n, c.loc))
-        for j = 1, math.min(3, #c.lines) do
-          table.insert(out, "   > " .. c.lines[j])
-        end
         table.insert(out, "   " .. s.label .. ": " .. c.text)
         table.insert(out, "")
       end
@@ -169,13 +166,11 @@ function M.format(items)
   return table.concat(out, "\n")
 end
 
---- Comments as format() items, with their lines where they are now, or just
---- the commented text of a comment on part of the lines.
+--- Comments as format() items, located where their marks are now.
 function M.items(list)
   return vim.tbl_map(function(c)
     return {
       loc = comments.location(c),
-      lines = comments.selected(c) or comments.snippet(c),
       text = c.text,
       kind = c.kind,
     }

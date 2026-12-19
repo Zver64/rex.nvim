@@ -39,26 +39,23 @@ local function decorations()
 end
 
 return {
-  ["comment on a range keeps its location, lines and text"] = function()
+  ["comment on a range keeps its location and text"] = function()
     buffer({ "a", "b", "c", "d" })
     answer("rename")
     vim.cmd("2,3Rex comment")
     local list = comments.list()
     eq(1, #list)
     assert(comments.location(list[1]):match("^tests/tmp_%d+%.lua:2%-3$"), comments.location(list[1]))
-    eq({ "b", "c" }, comments.snippet(list[1]))
     eq("rename", list[1].text)
   end,
 
-  ["comment on part of a line keeps only the selected text"] = function()
+  ["comment on part of a line has the selection's columns"] = function()
     buffer({ "a", "foo(bar)", "c" })
     answer("rename")
     vim.cmd("normal! 2G5|vll\27")
     vim.cmd("'<,'>Rex comment")
     local c = comments.list()[1]
-    assert(comments.location(c):match("^tests/tmp_%d+%.lua:2:5%-7$"), comments.location(c))
-    eq({ "foo(bar)" }, comments.snippet(c))
-    eq({ "bar" }, comments.selected(c))
+    assert(comments.location(c):match("^tests/tmp_%d+%.lua:2:5%-2:7$"), comments.location(c))
   end,
 
   ["a selection across lines keeps its columns"] = function()
@@ -68,7 +65,6 @@ return {
     vim.cmd("'<,'>Rex comment")
     local c = comments.list()[1]
     assert(comments.location(c):match("^tests/tmp_%d+%.lua:1:5%-2:4$"), comments.location(c))
-    eq({ "two", "thre" }, comments.selected(c))
   end,
 
   ["a part of a line follows text typed before it"] = function()
@@ -77,7 +73,7 @@ return {
     vim.cmd("normal! 5|vll\27")
     vim.cmd("'<,'>Rex comment")
     vim.api.nvim_buf_set_text(0, 0, 0, 0, 0, { "local " })
-    eq({ "bar" }, comments.selected(comments.list()[1]))
+    assert(comments.location(comments.list()[1]):match(":1:11%-1:13$"), comments.location(comments.list()[1]))
   end,
 
   ["linewise or whole-line selections stay line comments"] = function()
@@ -89,7 +85,6 @@ return {
     vim.cmd("'<,'>Rex comment")
     for _, c in ipairs(comments.list()) do
       assert(comments.location(c):match("^tests/tmp_%d+%.lua:2$"), comments.location(c))
-      eq(nil, comments.selected(c))
     end
   end,
 
@@ -98,7 +93,7 @@ return {
     answer("x")
     vim.cmd("normal! 5|vll\27")
     vim.cmd("1Rex comment")
-    eq(nil, comments.selected(comments.list()[1]))
+    assert(comments.location(comments.list()[1]):match("^tests/tmp_%d+%.lua:1$"), comments.location(comments.list()[1]))
   end,
 
   ["a selected part is highlighted, not the whole line"] = function()
@@ -117,14 +112,14 @@ return {
     eq({ 0, 4, 0, 7 }, hl)
   end,
 
-  ["the message quotes only the selected text"] = function()
+  ["the message has the location and the text, without code"] = function()
     buffer({ "foo(bar)" })
     answer("fix")
     vim.cmd("normal! 5|vll\27")
     vim.cmd("'<,'>Rex comment")
     rex.yank("a")
     local msg = vim.fn.getreg("a")
-    assert(msg:find("1. tests/tmp_%d+%.lua:1:5%-7\n   > bar\n   Comment: fix\n"), msg)
+    assert(msg:find("1. tests/tmp_%d+%.lua:1:5%-1:7\n   Comment: fix\n"), msg)
   end,
 
   ["comment without a range keeps the cursor column and follows edits"] = function()
@@ -134,7 +129,6 @@ return {
     vim.cmd("Rex comment")
     local c = comments.list()[1]
     assert(comments.location(c):match("^tests/tmp_%d+%.lua:2:5$"), comments.location(c))
-    eq({ "foo(bar)" }, rex.items({ c })[1].lines)
     eq({ 2 }, (decorations()))
     vim.api.nvim_buf_set_text(0, 1, 0, 1, 0, { "local " })
     assert(comments.location(comments.list()[1]):match(":2:11$"), comments.location(comments.list()[1]))
@@ -174,7 +168,6 @@ return {
     vim.cmd("3,4Rex comment")
     vim.api.nvim_buf_set_lines(0, 0, 0, false, { "new1", "new2" })
     eq({ 5, 6 }, lines_of(comments.list()[1]))
-    eq({ "c", "d" }, comments.snippet(comments.list()[1]))
     vim.api.nvim_buf_set_lines(0, 0, 3, false, {})
     eq({ 2, 3 }, lines_of(comments.list()[1]))
     -- A line added right before the block stays outside it.
@@ -232,7 +225,7 @@ return {
     vim.fn.setreg('"', "")
     vim.cmd("Rex yank")
     eq(rex.format(rex.items(comments.list())), vim.fn.getreg('"'))
-    assert(vim.fn.getreg('"'):find("1. tests/tmp_%d+%.lua:2\n   > a\n   Comment: first"), vim.fn.getreg('"'))
+    assert(vim.fn.getreg('"'):find("1. tests/tmp_%d+%.lua:2\n   Comment: first"), vim.fn.getreg('"'))
     eq(2, #comments.list())
     rex.yank("a")
     eq(vim.fn.getreg('"'), vim.fn.getreg("a"))
@@ -264,12 +257,11 @@ return {
         "Questions about the code:",
         "",
         "1. a.lua:1",
-        "   > x",
         "   Question: why?",
         "",
         "Please answer each question. Don't change any code because of them.",
       }, "\n"),
-      rex.format({ { loc = "a.lua:1", lines = { "x" }, text = "why?", kind = "question" } })
+      rex.format({ { loc = "a.lua:1", text = "why?", kind = "question" } })
     )
   end,
 
@@ -279,7 +271,6 @@ return {
         "Questions about the code:",
         "",
         "1. b.lua:2",
-        "   > y",
         "   Question: why?",
         "",
         "Please answer each question. Don't change any code because of them.",
@@ -287,14 +278,13 @@ return {
         "Code review comments:",
         "",
         "2. a.lua:1",
-        "   > x",
         "   Comment: fix",
         "",
         "Please address each comment. Reply with what you changed per item.",
       }, "\n"),
       rex.format({
-        { loc = "a.lua:1", lines = { "x" }, text = "fix", kind = "comment" },
-        { loc = "b.lua:2", lines = { "y" }, text = "why?", kind = "question" },
+        { loc = "a.lua:1", text = "fix", kind = "comment" },
+        { loc = "b.lua:2", text = "why?", kind = "question" },
       })
     )
   end,
@@ -308,27 +298,23 @@ return {
     rex.yank("a")
     local msg = vim.fn.getreg("a")
     assert(msg:find("^Questions about the code"), msg)
-    assert(msg:find("1. tests/tmp_%d+%.lua:2\n   > b\n   Question: why%?"), msg)
-    assert(msg:find("2. tests/tmp_%d+%.lua:1\n   > a\n   Comment: fix"), msg)
+    assert(msg:find("1. tests/tmp_%d+%.lua:2\n   Question: why%?"), msg)
+    assert(msg:find("2. tests/tmp_%d+%.lua:1\n   Comment: fix"), msg)
   end,
 
-  ["format numbers comments and quotes at most three lines"] = function()
+  ["format numbers comments"] = function()
     local text = rex.format({
-      { loc = "a.lua:1", lines = { "x" }, text = "first" },
-      { loc = "b.lua:2-6", lines = { "1", "2", "3", "4", "5" }, text = "second" },
+      { loc = "a.lua:1", text = "first" },
+      { loc = "b.lua:2-6", text = "second" },
     })
     eq(
       table.concat({
         "Code review comments:",
         "",
         "1. a.lua:1",
-        "   > x",
         "   Comment: first",
         "",
         "2. b.lua:2-6",
-        "   > 1",
-        "   > 2",
-        "   > 3",
         "   Comment: second",
         "",
         "Please address each comment. Reply with what you changed per item.",

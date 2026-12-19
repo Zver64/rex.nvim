@@ -186,15 +186,11 @@ end
 --- "path:12" or "path:12-20", the path relative to Neovim's current directory;
 --- "path:12:5" for a comment that points at a column.
 --- For part of the text, with 1-indexed columns, the end inclusive:
---- "path:12:5-7" or "path:12:5-14:3".
+--- "path:12:5-12:7" or "path:12:5-14:3".
 function M.location(c)
   local path = vim.fn.fnamemodify(c.file, ":.")
   if c.start_col then
-    local first = string.format("%s:%d:%d-", path, c.start_line, c.start_col + 1)
-    if c.start_line == c.end_line then
-      return first .. c.end_col
-    end
-    return first .. string.format("%d:%d", c.end_line, c.end_col)
+    return string.format("%s:%d:%d-%d:%d", path, c.start_line, c.start_col + 1, c.end_line, c.end_col)
   end
   if c.col then
     return string.format("%s:%d:%d", path, c.start_line, c.col + 1)
@@ -203,18 +199,6 @@ function M.location(c)
     return string.format("%s:%d", path, c.start_line)
   end
   return string.format("%s:%d-%d", path, c.start_line, c.end_line)
-end
-
-function M.snippet(c)
-  return vim.api.nvim_buf_get_lines(c.bufnr, c.start_line - 1, c.end_line, false)
-end
-
---- The commented text of a comment on part of the text, nil for whole lines.
-function M.selected(c)
-  if not c.start_col then
-    return nil
-  end
-  return vim.api.nvim_buf_get_text(c.bufnr, c.start_line - 1, c.start_col, c.end_line - 1, c.end_col, {})
 end
 
 return M

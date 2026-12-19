@@ -15,7 +15,6 @@ go out together as one message, questions first:
 Questions about the code:
 
 1. lua/rex/init.lua:47
-   > local function with_target(on_choice)
    Question: why look the pane up on every send?
 
 Please answer each question. Don't change any code because of them.
@@ -23,9 +22,6 @@ Please answer each question. Don't change any code because of them.
 Code review comments:
 
 2. lua/rex/init.lua:10-12
-   > local function rex(args)
-   >   local r = vim.system(vim.list_extend({ "rex" }, args), { text = true }):wait()
-   >   if r.code ~= 0 then
    Comment: name this better
 
 ```
@@ -73,8 +69,8 @@ leaves comments pending; other panes are never fallback targets.
 
 With a characterwise selection (`v`) of part of a line, `:'<,'>Rex comment`
 and `:'<,'>Rex question` comment on just the selected text: only it is
-highlighted, the location has columns (`path:12:5-7`, byte columns as in Vim),
-and the message quotes just it. A linewise selection, or one of
+highlighted, and the location has both ends with columns (`path:12:5-12:7`,
+byte columns as in Vim). A linewise selection, or one of
 whole lines, comments on the lines. Without a range they comment on the cursor
 line, and the location also has the cursor column (`path:12:5`).
 
